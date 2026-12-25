@@ -4,12 +4,14 @@
 #   • Compose Path:  ./deploy/docker-compose.dokploy.yml
 #   • Environment:   DISI_JWT_SECRET, DISI_ADMIN_EMAIL, DISI_ADMIN_PASSWORD
 #
-# Routing and TLS are handled by Dokploy's Domains tab, not by this file. Add
-# analytic.disihub.com there pointing at service "core", port 8080, HTTPS on, certificate
-# "letsencrypt". Core joins the external dokploy-network and exposes 8080 on it
-# so Dokploy's Traefik can reach the container by service name — nothing is
-# published on the server's public IP. Point the domain's A record at the
-# Dokploy server first.
+# Routing and TLS are set by the Traefik labels on "core" below, so leave
+# Dokploy's Domains tab empty: a domain added there too would define a second,
+# competing router. The hostname is analytic.disihub.com unless DISI_DOMAIN is
+# set under Environment.
+#
+# Core joins the external dokploy-network and exposes 8080 on it so Dokploy's
+# Traefik can reach the container — nothing is published on the server's public
+# IP. Point the domain's A record at the Dokploy server first.
 
 services:
   # Downloads the country lookup database into the shared volume, then exits.
@@ -52,6 +54,21 @@ services:
       - '8080'
     networks:
       - dokploy-network
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      - traefik.http.services.disi-analytics.loadbalancer.server.port=8080
+      # HTTPS, with a certificate from Dokploy's Let's Encrypt resolver.
+      - traefik.http.routers.disi-analytics.rule=Host(`${DISI_DOMAIN:-analytic.disihub.com}`)
+      - traefik.http.routers.disi-analytics.entrypoints=websecure
+      - traefik.http.routers.disi-analytics.tls.certresolver=letsencrypt
+      - traefik.http.routers.disi-analytics.service=disi-analytics
+      # Plain HTTP only redirects.
+      - traefik.http.routers.disi-analytics-http.rule=Host(`${DISI_DOMAIN:-analytic.disihub.com}`)
+      - traefik.http.routers.disi-analytics-http.entrypoints=web
+      - traefik.http.routers.disi-analytics-http.middlewares=disi-analytics-https
+      - traefik.http.routers.disi-analytics-http.service=disi-analytics
+      - traefik.http.middlewares.disi-analytics-https.redirectscheme.scheme=https
     healthcheck:
       test: ['CMD', '/usr/local/bin/core', '-healthcheck']
       interval: 30s
