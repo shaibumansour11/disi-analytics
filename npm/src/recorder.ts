@@ -43,6 +43,22 @@ export type RecorderOptions = {
   sample: number
   /** Extra path prefixes that are never recorded. */
   exclude?: readonly string[]
+  /** Keep the words on the page instead of masking them. */
+  showText?: boolean
+  /** Record inbox, contacts, and account pages too. */
+  privatePages?: boolean
+}
+
+/** Where the visitor is writing. Never shown, whatever the site chose. */
+const EDITED = 'textarea, [contenteditable]:not([contenteditable="false"])'
+
+/** What the console says about this site. */
+export type RecordingConfig = {
+  enabled: boolean
+  sample: number
+  ask: boolean
+  showText: boolean
+  privatePages: boolean
 }
 
 function newState(picked: boolean): State {
@@ -78,23 +94,35 @@ export function clearRecordingState(): void {
 export async function recordingConfig(
   backendUrl: string,
   siteKey: string,
-): Promise<{ enabled: boolean; sample: number }> {
+): Promise<RecordingConfig> {
   try {
     const res = await fetch(
       `${base(backendUrl)}/api/record/config?site_key=${encodeURIComponent(siteKey)}`,
       { credentials: 'omit' },
     )
-    if (res.ok) return (await res.json()) as { enabled: boolean; sample: number }
+    if (res.ok) {
+      const c = (await res.json()) as Record<string, unknown>
+      // An older server sends none of the last three. Each then falls to its
+      // private side: ask, mask, and stay off private pages.
+      return {
+        enabled: c.enabled === true,
+        sample: Number(c.sample) || 0,
+        ask: c.ask !== false,
+        showText: c.show_text === true,
+        privatePages: c.private_pages === true,
+      }
+    }
   } catch {
     // Offline or blocked.
   }
-  return { enabled: false, sample: 0 }
+  return { enabled: false, sample: 0, ask: true, showText: false, privatePages: false }
 }
 
 /**
  * Records this tab until the returned function is called.
  *
- * Call it only once the visitor has agreed. It never throws: like the rest of
+ * Call it only once the visitor has agreed, or where the site has chosen not to
+ * ask. It never throws: like the rest of
  * this package, it must not be able to break the page it runs on.
  */
 export function startRecorder(options: RecorderOptions): () => void {
@@ -117,7 +145,7 @@ export function startRecorder(options: RecorderOptions): () => void {
   }
   save()
 
-  const allowed = () => !isExcluded(location.pathname, options.exclude)
+  const allowed = () => !isExcluded(location.pathname, options.exclude, options.privatePages)
 
   function pause() {
     const stop = stopRrweb
@@ -214,7 +242,7 @@ export function startRecorder(options: RecorderOptions): () => void {
       const { record } = await import('@rrweb/record')
       if (done || !allowed()) return
 
-      const scrub = createScrubber()
+      const scrub = createScrubber({ showText: options.showText })
       stopRrweb = record({
         emit(event: unknown) {
           try {
@@ -237,7 +265,9 @@ export function startRecorder(options: RecorderOptions): () => void {
         maskInputFn: (text: string) => (text ? '****' : ''),
         maskTextSelector: '*',
         maskTextFn: (text: string, element: Element | null) =>
-          element?.closest('[data-disi-show]') ? SHOWN + text : text.replace(/\S/g, '*'),
+          (options.showText || element?.closest('[data-disi-show]')) && !element?.closest(EDITED)
+            ? SHOWN + text
+            : text.replace(/\S/g, '*'),
         blockSelector: HIDDEN,
         slimDOMOptions: 'all',
         inlineImages: false,

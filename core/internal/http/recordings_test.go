@@ -179,3 +179,30 @@ func TestRecordingSampleIsValidated(t *testing.T) {
 		wantStatus(t, h.patch(t, "/api/sites/site-1", `{"recording_sample":`+n+`}`, token), http.StatusBadRequest)
 	}
 }
+
+// Every choice starts at the private end and changes only when told to, one at
+// a time.
+func TestRecordingOptions(t *testing.T) {
+	h := newHarness(t)
+	seedSite(t, h)
+	token := h.login(t)
+	config := func() string {
+		return wantStatus(t, h.get(t, "/api/record/config?site_key="+testSiteKey, ""), http.StatusOK)
+	}
+
+	if got := config(); !strings.Contains(got, `"ask":true,"show_text":false,"private_pages":false`) {
+		t.Errorf("defaults = %s", got)
+	}
+
+	wantStatus(t, h.patch(t, "/api/sites/site-1", `{"recording_ask":false}`, token), http.StatusOK)
+	if got := config(); !strings.Contains(got, `"ask":false,"show_text":false,"private_pages":false`) {
+		t.Errorf("after ask=false: %s", got)
+	}
+
+	// An unrelated edit must not reset them.
+	wantStatus(t, h.patch(t, "/api/sites/site-1", `{"recording_show_text":true,"recording_private_pages":true}`, token), http.StatusOK)
+	wantStatus(t, h.patch(t, "/api/sites/site-1", `{"name":"Renamed"}`, token), http.StatusOK)
+	if got := config(); !strings.Contains(got, `"ask":false,"show_text":true,"private_pages":true`) {
+		t.Errorf("after enabling all: %s", got)
+	}
+}

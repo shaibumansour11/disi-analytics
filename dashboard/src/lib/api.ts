@@ -163,6 +163,9 @@ export const api = {
       dashboard_path?: string
       recording_enabled?: boolean
       recording_sample?: number
+      recording_ask?: boolean
+      recording_show_text?: boolean
+      recording_private_pages?: boolean
     },
   ) =>
     request<Site>(`/api/sites/${id}`, { method: 'PATCH', body: changes }),

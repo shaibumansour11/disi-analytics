@@ -32,6 +32,10 @@ export type Site = {
   recording_enabled: boolean
   /** Percentage of consenting sessions to record. */
   recording_sample: number
+  /** Whether visitors are asked before being recorded. */
+  recording_ask: boolean
+  recording_show_text: boolean
+  recording_private_pages: boolean
 
   created_at: string
 }

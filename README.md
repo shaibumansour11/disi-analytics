@@ -516,7 +516,7 @@ Settings rather than being silently swallowed.
 No cookies, no fingerprinting, no persistent identifier, and so no consent banner.
 
 **Session recording is the exception.** It is off by default. A site that turns it on asks each
-visitor first, and stores their answer and a recording id in their browser. See
+visitor first, unless its developer switches asking off, and stores their answer and a recording id in their browser. See
 [Session recording](npm/README.md#session-recording).
 
 A visitor is counted as a keyed hash of things already in their request:

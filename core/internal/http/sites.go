@@ -56,6 +56,10 @@ type siteJSON struct {
 	RecordingEnabled bool `json:"recording_enabled"`
 	RecordingSample  int  `json:"recording_sample"`
 
+	RecordingAsk          bool `json:"recording_ask"`
+	RecordingShowText     bool `json:"recording_show_text"`
+	RecordingPrivatePages bool `json:"recording_private_pages"`
+
 	CreatedAt time.Time `json:"created_at"`
 }
 
@@ -70,6 +74,10 @@ func toSiteJSON(s storage.Site) siteJSON {
 
 		RecordingEnabled: s.RecordingEnabled,
 		RecordingSample:  s.RecordingSample,
+
+		RecordingAsk:          !s.RecordingSkipConsent,
+		RecordingShowText:     s.RecordingShowText,
+		RecordingPrivatePages: s.RecordingPrivatePages,
 	}
 }
 
@@ -181,6 +189,10 @@ type updateSiteRequest struct {
 
 	RecordingEnabled *bool `json:"recording_enabled"`
 	RecordingSample  *int  `json:"recording_sample"`
+
+	RecordingAsk          *bool `json:"recording_ask"`
+	RecordingShowText     *bool `json:"recording_show_text"`
+	RecordingPrivatePages *bool `json:"recording_private_pages"`
 }
 
 // handleUpdateSite edits a site's name, domain, and owner email.
@@ -255,6 +267,15 @@ func (s *Server) handleUpdateSite(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		site.RecordingSample = *req.RecordingSample
+	}
+	if req.RecordingAsk != nil {
+		site.RecordingSkipConsent = !*req.RecordingAsk
+	}
+	if req.RecordingShowText != nil {
+		site.RecordingShowText = *req.RecordingShowText
+	}
+	if req.RecordingPrivatePages != nil {
+		site.RecordingPrivatePages = *req.RecordingPrivatePages
 	}
 
 	if err := s.app.UpdateSite(r.Context(), site); err != nil {

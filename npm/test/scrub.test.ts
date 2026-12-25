@@ -96,3 +96,23 @@ test('private pages are excluded, public ones are not', () => {
   assert.equal(isExcluded('/admin/users', ['/admin']), true)
   assert.equal(isExcluded('/administrators', ['/admin/']), false)
 })
+
+test('shown words are kept, but never a card number or a key', () => {
+  const scrub = createScrubber({ showText: true })
+  const say = (t: string) =>
+    JSON.stringify(scrub(snapshot(el(1, 'p', { placeholder: 'Your name', value: 'Jane' }, [text(2, SHOWN + t)]))))
+
+  assert.match(say('Hello Jane, call +256 700 123 456'), /Hello Jane, call \+256 700 123 456/)
+  assert.match(say('x'), /"placeholder":"Your name"/)
+  assert.match(say('x'), /"value":"\*{4}"/)
+  assert.doesNotMatch(say('Card 4242 4242 4242 4242 ok'), /4242/)
+  assert.doesNotMatch(say('Key sk_live_51Habcdefghijklmnop'), /sk_live/)
+  // Text rrweb did not hand over as allowed is still masked.
+  assert.doesNotMatch(JSON.stringify(scrub(snapshot(el(1, 'p', {}, [text(2, 'Jane')])))), /Jane/)
+})
+
+test('private pages can be opted in, login and payment cannot', () => {
+  for (const path of ['/inbox', '/dashboard/contacts/4', '/settings']) assert.equal(isExcluded(path, [], true), false, path)
+  for (const path of ['/login', '/reset-password', '/checkout', '/billing', '/settings/password']) assert.equal(isExcluded(path, [], true), true, path)
+  assert.equal(isExcluded('/inbox', ['/inbox'], true), true)
+})

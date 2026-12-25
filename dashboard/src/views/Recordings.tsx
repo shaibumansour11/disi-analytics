@@ -89,8 +89,8 @@ export function Recordings({ site, onSiteChanged, onUnauthorized }: Props) {
             title="No recordings yet"
             hint={
               site.recording_enabled
-                ? 'Add <SessionRecorder config={DISI_PUBLIC} /> from "disi-analytics/recorder" to this site\'s layout. Recordings appear once a visitor agrees.'
-                : 'Recording is off for this site. Turn it on above when your visitors can be asked.'
+                ? 'Add <SessionRecorder config={DISI_PUBLIC} /> from "disi-analytics/recorder" to this site\'s layout. Recordings appear once a visitor is recorded.'
+                : 'Recording is off for this site. Turn it on above to start.'
             }
           />
         ) : (
@@ -136,18 +136,32 @@ function RecordingSettings({
 }) {
   const [enabled, setEnabled] = useState(site.recording_enabled)
   const [sample, setSample] = useState(String(site.recording_sample))
+  const [ask, setAsk] = useState(site.recording_ask)
+  const [showText, setShowText] = useState(site.recording_show_text)
+  const [privatePages, setPrivatePages] = useState(site.recording_private_pages)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string>()
 
   const percent = Number(sample)
   const valid = Number.isInteger(percent) && percent >= 1 && percent <= 100
-  const dirty = enabled !== site.recording_enabled || percent !== site.recording_sample
+  const dirty =
+    enabled !== site.recording_enabled ||
+    percent !== site.recording_sample ||
+    ask !== site.recording_ask ||
+    showText !== site.recording_show_text ||
+    privatePages !== site.recording_private_pages
 
   async function save() {
     setSaving(true)
     setError(undefined)
     try {
-      await api.updateSite(site.id, { recording_enabled: enabled, recording_sample: percent })
+      await api.updateSite(site.id, {
+        recording_enabled: enabled,
+        recording_sample: percent,
+        recording_ask: ask,
+        recording_show_text: showText,
+        recording_private_pages: privatePages,
+      })
       onSaved()
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Something went wrong.')
@@ -185,16 +199,67 @@ function RecordingSettings({
             value={sample}
             onChange={(e) => setSample(e.target.value)}
           />
-          % of visitors who agree
+          % of {ask ? 'visitors who agree' : 'visitors'}
         </label>
       </div>
+      <div className={styles.options}>
+        <Option
+          label="Ask visitors first"
+          hint="A small banner asks, and nobody is recorded until they allow it."
+          checked={ask}
+          onChange={setAsk}
+        />
+        <Option
+          label="Show real words"
+          hint="Keeps the text on the page readable instead of *****. Images stay hidden."
+          checked={showText}
+          onChange={setShowText}
+        />
+        <Option
+          label="Record private pages"
+          hint="Includes inbox, messages, chats, contacts, settings, account and profile pages."
+          checked={privatePages}
+          onChange={setPrivatePages}
+        />
+      </div>
+      {!ask && (
+        <p className={styles.warning}>
+          Visitors won&apos;t be asked. Many privacy laws require permission or clear notice, so say
+          in your privacy policy that sessions are recorded
+          {showText && privatePages
+            ? ', and that this includes messages and contacts. The people in those messages have not agreed either.'
+            : '.'}
+        </p>
+      )}
       {error && <p className={styles.failed}>{error}</p>}
       <p className={styles.hint}>
-        Visitors are asked first. Text, typing and images are hidden, and login, payment, inbox and
-        contacts pages are never recorded.
+        Always hidden: passwords, card numbers, secret keys and anything being typed. Login and
+        payment pages are never recorded.
         {retentionDays !== undefined && ` Recordings are deleted after ${retentionDays} days.`}
       </p>
     </Panel>
+  )
+}
+
+function Option({
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  label: string
+  hint: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <label className={styles.option}>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span>
+        {label}
+        <span className={styles.optionHint}>{hint}</span>
+      </span>
+    </label>
   )
 }
 

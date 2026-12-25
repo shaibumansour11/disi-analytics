@@ -137,7 +137,7 @@ queued and sent once it does, so you don't have to care about ordering.
 ## Session recording
 
 Replays how a visitor moved, clicked and scrolled, like a video. It is **off by default**, and
-unlike the rest of this package **it needs the visitor's consent**.
+unlike the rest of this package **it asks for the visitor's consent** unless you choose otherwise.
 
 1. In the console, open **Recordings**, switch it on for the site, and choose what share of
    visitors to record.
@@ -162,7 +162,17 @@ import { setRecordingConsent } from 'disi-analytics/recorder'
 <button onClick={() => setRecordingConsent(false)}>Stop recording me</button>
 ```
 
-**What is hidden**
+**Settings, per site, on the Recordings page**
+
+| Setting | Default | |
+|---|---|---|
+| Ask visitors first | on | Off records without a banner. Many privacy laws require permission or clear notice, so your privacy policy has to say so. A visitor who already refused is still not recorded. |
+| Show real words | off | Keeps page text readable. Card numbers, secret keys and typing stay hidden. |
+| Record private pages | off | Includes inbox, messages, chats, contacts, settings, account and profile pages. |
+
+Login, password, verification, checkout, billing and payment pages are never recorded.
+
+**What is hidden by default**
 
 - All text, everything typed, and all images, video, canvas and frames.
 - Attributes that can hold content (`alt`, `title`, `aria-label`, link addresses, most

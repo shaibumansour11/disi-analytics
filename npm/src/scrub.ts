@@ -46,6 +46,24 @@ const ALLOWED = new Set(
 /** Content, but its length shapes the page. Kept as asterisks. */
 const MASKED = new Set(['value', 'placeholder', 'label'])
 
+/**
+ * Removes what must never be kept even where words are shown: card numbers,
+ * and strings that look like keys or tokens.
+ */
+export function redact(text: string): string {
+  return text
+    .replace(/(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)/g, mask)
+    .replace(/\S{20,}/g, (word) =>
+      // Long, and mixing letters with digits: a key, not a word or an address.
+      /[a-z]/i.test(word) && /\d/.test(word) && !/[@/]/.test(word) ? mask(word) : word,
+    )
+}
+
+export type ScrubOptions = {
+  /** Keep labels and placeholders readable. */
+  showText?: boolean
+}
+
 type Attributes = Record<string, unknown>
 type Node = {
   type: number
@@ -73,7 +91,12 @@ function scrubName(name: string, value: string): string {
     .join(' ')
 }
 
-function scrubAttribute(tag: string | undefined, name: string, value: unknown): unknown {
+function scrubAttribute(
+  tag: string | undefined,
+  name: string,
+  value: unknown,
+  showText: boolean,
+): unknown {
   const key = name.toLowerCase()
 
   // An image only gets this far if the site marked it as shown; every other
@@ -82,6 +105,10 @@ function scrubAttribute(tag: string | undefined, name: string, value: unknown): 
   // rrweb inlines stylesheets it can read; the rest are fetched on playback.
   if (tag === 'link' && (key === 'rel' || key === 'href')) return value
 
+  // Not `value`: that is what the visitor entered.
+  if (showText && key !== 'value' && MASKED.has(key)) {
+    return typeof value === 'string' ? redact(value) : undefined
+  }
   if (MASKED.has(key)) return typeof value === 'string' ? mask(value).slice(0, 60) : undefined
   if (!ALLOWED.has(key)) return undefined
 
@@ -106,13 +133,17 @@ function scrubAttribute(tag: string | undefined, name: string, value: unknown): 
     : undefined
 }
 
-function scrubAttributes(tag: string | undefined, attributes: Attributes): Attributes {
+function scrubAttributes(
+  tag: string | undefined,
+  attributes: Attributes,
+  showText: boolean,
+): Attributes {
   // A <link> that is not a stylesheet draws nothing and may name anything.
   if (tag === 'link' && attributes.rel !== 'stylesheet' && !('_cssText' in attributes)) return {}
 
   const out: Attributes = {}
   for (const [name, value] of Object.entries(attributes)) {
-    const clean = scrubAttribute(tag, name, value)
+    const clean = scrubAttribute(tag, name, value, showText)
     if (clean !== undefined) out[name] = clean
   }
   return out
@@ -120,7 +151,7 @@ function scrubAttributes(tag: string | undefined, attributes: Attributes): Attri
 
 function scrubText(text: unknown): string {
   if (typeof text !== 'string') return ''
-  return text.startsWith(SHOWN) ? text.slice(SHOWN.length) : mask(text)
+  return text.startsWith(SHOWN) ? redact(text.slice(SHOWN.length)) : mask(text)
 }
 
 /** The address without its query string or fragment, where tokens live. */
@@ -132,13 +163,15 @@ export function bareUrl(href: string): string {
  * Returns a function that cleans an event, or returns undefined for one that
  * must not be sent. One per recording: it remembers which nodes are <style>.
  */
-export function createScrubber(): (event: RecordedEvent) => RecordedEvent | undefined {
+export function createScrubber({ showText = false }: ScrubOptions = {}): (
+  event: RecordedEvent,
+) => RecordedEvent | undefined {
   const styles = new Set<number>()
 
   function scrubNode(node: Node, parentIsStyle: boolean): Node {
     const clean: Node = { ...node }
 
-    if (node.attributes) clean.attributes = scrubAttributes(node.tagName, node.attributes)
+    if (node.attributes) clean.attributes = scrubAttributes(node.tagName, node.attributes, showText)
     if (node.tagName === 'style') styles.add(node.id)
 
     if (node.textContent !== undefined) {
@@ -169,7 +202,7 @@ export function createScrubber(): (event: RecordedEvent) => RecordedEvent | unde
             ...a,
             // The element's tag is not known here, so a changed image source
             // is dropped along with everything else.
-            attributes: scrubAttributes(undefined, a.attributes),
+            attributes: scrubAttributes(undefined, a.attributes, showText),
           })),
         }
       case 5: // typing
@@ -216,17 +249,30 @@ export function createScrubber(): (event: RecordedEvent) => RecordedEvent | unde
   }
 }
 
-/** Pages that are never recorded, whatever the site configures. */
+/**
+ * Pages that are never recorded, whatever the site configures: they are where
+ * passwords, codes, and card details are entered.
+ */
+const SECRET_SEGMENT =
+  /^(log-?in|sign-?in|sign-?up|register|auth|password|(forgot|reset|change)-?password|verify|verification|otp|2fa|mfa|payments?|pay|checkout|billing|invoices?|cards?|wallet)$/i
+
+/** Pages that hold other people's details. Recorded only if the site opts in. */
 const PRIVATE_SEGMENT =
-  /^(log-?in|sign-?in|sign-?up|register|auth|password|(forgot|reset|change)-?password|verify|verification|otp|2fa|mfa|payments?|pay|checkout|billing|invoices?|cards?|wallet|inbox|messages?|conversations?|chats?|contacts|settings|account|profile)$/i
+  /^(inbox|messages?|conversations?|chats?|contacts|settings|account|profile)$/i
 
 /**
  * Whether a page must not be recorded.
  *
  * `extra` adds path prefixes: "/admin" covers "/admin" and "/admin/users".
  */
-export function isExcluded(pathname: string, extra: readonly string[] = []): boolean {
-  if (pathname.split('/').some((segment) => PRIVATE_SEGMENT.test(segment))) return true
+export function isExcluded(
+  pathname: string,
+  extra: readonly string[] = [],
+  privatePages = false,
+): boolean {
+  const segments = pathname.split('/')
+  if (segments.some((segment) => SECRET_SEGMENT.test(segment))) return true
+  if (!privatePages && segments.some((segment) => PRIVATE_SEGMENT.test(segment))) return true
   return extra.some((prefix) => {
     const base = prefix.replace(/\/+$/, '')
     return base === '' || pathname === base || pathname.startsWith(base + '/')

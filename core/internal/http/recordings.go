@@ -34,6 +34,10 @@ const (
 type recordConfigResponse struct {
 	Enabled bool `json:"enabled"`
 	Sample  int  `json:"sample"`
+
+	Ask          bool `json:"ask"`
+	ShowText     bool `json:"show_text"`
+	PrivatePages bool `json:"private_pages"`
 }
 
 // handleRecordConfig tells the recorder whether to run on this site.
@@ -57,6 +61,10 @@ func (s *Server) handleRecordConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, recordConfigResponse{
 		Enabled: s.recordings != nil && site.RecordingEnabled,
 		Sample:  site.RecordingSample,
+
+		Ask:          !site.RecordingSkipConsent,
+		ShowText:     site.RecordingShowText,
+		PrivatePages: site.RecordingPrivatePages,
 	})
 }
 

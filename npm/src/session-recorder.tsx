@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 
 import { clearRecordingState, recordingConfig, startRecorder } from './recorder.js'
+import type { RecordingConfig } from './recorder.js'
 
 const CONSENT_KEY = 'disi_recording_consent'
 const CONSENT_EVENT = 'disi:recording-consent'
@@ -26,7 +27,8 @@ export type SessionRecorderProps = {
 
   /**
    * Whether the visitor agreed to being recorded, if your site already asks.
-   * Leave it out and a small banner asks instead.
+   * Leave it out and a small banner asks instead, unless "Ask visitors first"
+   * is switched off for the site in the console.
    */
   consent?: boolean
 
@@ -48,24 +50,27 @@ export type SessionRecorderProps = {
  *     <SessionRecorder config={DISI_PUBLIC} />
  *
  * Nothing happens unless recording is switched on for the site in the console,
- * and the recording code itself is only downloaded after the visitor agrees.
+ * and the recording code itself is only downloaded once recording may start.
  */
 export function SessionRecorder({
   config,
   consent,
   exclude,
-  message = 'May we record how you use this site to help us improve it? Text, typing and images are hidden.',
+  message,
   privacyUrl,
 }: SessionRecorderProps) {
   const { backendUrl, siteKey } = config
-  const [sample, setSample] = useState<number>()
+  const [site, setSite] = useState<RecordingConfig>()
   const [stored, setStored] = useState<Choice>()
+  // Whether the stored answer has been read: until then, "no answer" and "said
+  // no" look the same.
+  const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
     if (!backendUrl || !siteKey) return
     let current = true
     void recordingConfig(backendUrl, siteKey).then((c) => {
-      if (current && c.enabled) setSample(c.sample)
+      if (current && c.enabled) setSite(c)
     })
     return () => {
       current = false
@@ -73,32 +78,42 @@ export function SessionRecorder({
   }, [backendUrl, siteKey])
 
   useEffect(() => {
-    const read = () => setStored(readChoice())
+    const read = () => {
+      setStored(readChoice())
+      setLoaded(true)
+    }
     read()
     window.addEventListener(CONSENT_EVENT, read)
     return () => window.removeEventListener(CONSENT_EVENT, read)
   }, [])
 
-  const agreed = consent ?? stored === 'yes'
+  // A visitor who said no stays unrecorded even if the site stops asking.
+  const agreed = consent ?? (stored === 'yes' || (site?.ask === false && stored === undefined))
   const excluded = (exclude ?? []).join('\n')
 
   useEffect(() => {
-    if (sample === undefined || !agreed) return
+    if (!site || !loaded || !agreed) return
     const stop = startRecorder({
       backendUrl,
       siteKey,
-      sample,
+      sample: site.sample,
+      showText: site.showText,
+      privatePages: site.privatePages,
       exclude: excluded ? excluded.split('\n') : [],
     })
     return stop
-  }, [sample, agreed, backendUrl, siteKey, excluded])
+  }, [site, loaded, agreed, backendUrl, siteKey, excluded])
 
-  if (sample === undefined || consent !== undefined || stored) return null
+  if (!site?.ask || !loaded || consent !== undefined || stored) return null
 
   return (
     <div role="region" aria-label="Session recording" data-disi-hide="" style={banner}>
       <span style={{ flex: '1 1 260px' }}>
-        {message}
+        {message ??
+          // The question has to describe what will really be kept.
+          (site.showText
+            ? 'May we record how you use this site, including the text on your screen, to help us improve it? What you type is hidden.'
+            : 'May we record how you use this site to help us improve it? Text, typing and images are hidden.')}
         {privacyUrl && (
           <>
             {' '}

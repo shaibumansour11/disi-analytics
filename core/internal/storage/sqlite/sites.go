@@ -13,7 +13,8 @@ import (
 
 // siteColumns is the column list every site query selects, in struct order.
 const siteColumns = `id, name, domain, site_key, api_key, owner_email, dashboard_path,
-	recording_enabled, recording_sample, created_at`
+	recording_enabled, recording_sample, recording_skip_consent,
+	recording_show_text, recording_private_pages, created_at`
 
 // CreateSite stores a new site.
 func (s *Store) CreateSite(ctx context.Context, site storage.Site) error {
@@ -36,13 +37,15 @@ func (s *Store) CreateSite(ctx context.Context, site storage.Site) error {
 	}
 
 	const q = `INSERT INTO sites (id, name, domain, site_key, api_key, owner_email, dashboard_path,
-	           recording_enabled, recording_sample, created_at)
-	           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	           recording_enabled, recording_sample, recording_skip_consent,
+	           recording_show_text, recording_private_pages, created_at)
+	           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 	_, err := s.db.ExecContext(ctx, q,
 		site.ID, site.Name, site.Domain, site.SiteKey, site.APIKey,
 		ownerEmail, nullable(site.DashboardPath),
-		site.RecordingEnabled, recordingSample(site), createdAt.Format(timeLayout),
+		site.RecordingEnabled, recordingSample(site), site.RecordingSkipConsent,
+		site.RecordingShowText, site.RecordingPrivatePages, createdAt.Format(timeLayout),
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -79,11 +82,13 @@ func (s *Store) UpdateSite(ctx context.Context, site storage.Site) error {
 	}
 
 	const q = `UPDATE sites SET name = ?, domain = ?, owner_email = ?, dashboard_path = ?,
-		recording_enabled = ?, recording_sample = ? WHERE id = ?`
+		recording_enabled = ?, recording_sample = ?, recording_skip_consent = ?,
+		recording_show_text = ?, recording_private_pages = ? WHERE id = ?`
 
 	res, err := s.db.ExecContext(ctx, q,
 		site.Name, site.Domain, nullable(site.OwnerEmail),
-		nullable(site.DashboardPath), site.RecordingEnabled, recordingSample(site), site.ID)
+		nullable(site.DashboardPath), site.RecordingEnabled, recordingSample(site),
+		site.RecordingSkipConsent, site.RecordingShowText, site.RecordingPrivatePages, site.ID)
 	if err != nil {
 		return fmt.Errorf("sqlite: update site: %w", err)
 	}
@@ -198,7 +203,8 @@ func scanSite(row rowScanner) (storage.Site, error) {
 	err := row.Scan(
 		&site.ID, &site.Name, &site.Domain, &site.SiteKey,
 		&apiKey, &ownerEmail, &dashboardPath,
-		&site.RecordingEnabled, &site.RecordingSample, &createdAt,
+		&site.RecordingEnabled, &site.RecordingSample, &site.RecordingSkipConsent,
+		&site.RecordingShowText, &site.RecordingPrivatePages, &createdAt,
 	)
 	if err != nil {
 		// Passed through unwrapped: siteWhere needs to recognize ErrNoRows.

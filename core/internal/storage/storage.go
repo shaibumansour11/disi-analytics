@@ -295,6 +295,16 @@ type Site struct {
 	// on a new site means the schema's default.
 	RecordingSample int
 
+	// RecordingSkipConsent records without asking the visitor first.
+	RecordingSkipConsent bool
+
+	// RecordingShowText keeps the words on the page instead of masking them.
+	RecordingShowText bool
+
+	// RecordingPrivatePages includes inbox, contacts, and account pages.
+	// Login and payment pages are never recorded, whatever this says.
+	RecordingPrivatePages bool
+
 	CreatedAt time.Time
 }
 
