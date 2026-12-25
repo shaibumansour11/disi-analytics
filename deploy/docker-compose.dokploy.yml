@@ -1,0 +1,92 @@
+# Disi Analytics on Dokploy.
+#
+# In the Dokploy Compose service, set:
+#   • Compose Path:  ./deploy/docker-compose.dokploy.yml
+#   • Environment:   DISI_JWT_SECRET, DISI_ADMIN_EMAIL, DISI_ADMIN_PASSWORD
+#
+# Routing and TLS are handled by Dokploy's Domains tab, not by this file. Add
+# analytic.disihub.com there pointing at service "core", port 8080, HTTPS on, certificate
+# "letsencrypt". Core joins the external dokploy-network and exposes 8080 on it
+# so Dokploy's Traefik can reach the container by service name — nothing is
+# published on the server's public IP. Point the domain's A record at the
+# Dokploy server first.
+
+services:
+  # Downloads the country lookup database into the shared volume, then exits.
+  # Countries would otherwise need a file fetched and mounted by hand, which is
+  # a lot of ceremony for something every deployment wants.
+  geoip:
+    extends:
+      file: geoip.yml
+      service: geoip
+    volumes:
+      - disi-data:/data
+
+  core:
+    build:
+      context: ..
+      dockerfile: deploy/core.Dockerfile
+    image: disi-analytics/core:dev
+    restart: unless-stopped
+    environment:
+      DISI_PORT: 8080
+      DISI_DATA_DIR: /data
+      DISI_JWT_SECRET: ${DISI_JWT_SECRET:?set DISI_JWT_SECRET - generate one with `openssl rand -base64 32`}
+      DISI_TOKEN_TTL: ${DISI_TOKEN_TTL:-24h}
+      DISI_ADMIN_EMAIL: ${DISI_ADMIN_EMAIL:-}
+      DISI_ADMIN_PASSWORD: ${DISI_ADMIN_PASSWORD:-}
+      # Set to an empty value to turn country lookup off entirely.
+      DISI_GEOIP_DB: ${DISI_GEOIP_DB-/data/country.mmdb}
+    volumes:
+      - disi-data:/data
+    depends_on:
+      # Wait for the download to finish so the file is in place before core
+      # opens it. The downloader always exits 0, so a failed fetch delays boot
+      # briefly but never blocks it.
+      geoip:
+        condition: service_completed_successfully
+    # No host port. Traefik reaches core by service name over dokploy-network;
+    # exposing 8080 to the network is all it needs, and nothing is published on
+    # the server's public interface.
+    expose:
+      - '8080'
+    networks:
+      - dokploy-network
+    healthcheck:
+      test: ['CMD', '/usr/local/bin/core', '-healthcheck']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Runs unconditionally here, unlike the plain compose file where it sits
+  # behind the `seo` profile. Dokploy has no way to select a compose profile,
+  # so a profiled service is simply never started -- and an SEO audit then
+  # queues forever with nothing to claim it. The cost is the worker's ~1GB
+  # Chromium image; delete this service if you do not want audits.
+  audit-worker:
+    build:
+      context: ..
+      dockerfile: deploy/audit-worker.Dockerfile
+    image: disi-analytics/audit-worker:dev
+    restart: unless-stopped
+    environment:
+      DISI_DATA_DIR: /data
+      DISI_CHROME_PATH: /usr/bin/chromium
+      DISI_AUDIT_CONCURRENCY: ${DISI_AUDIT_CONCURRENCY:-1}
+    volumes:
+      # Shares the volume with core — the audit_jobs table is the queue. The
+      # worker never talks to core over HTTP, so it needs no network routing.
+      - disi-data:/data
+    shm_size: '1gb'
+    depends_on:
+      core:
+        condition: service_healthy
+
+networks:
+  # Created by Dokploy; every deployment shares it with the Traefik proxy.
+  dokploy-network:
+    external: true
+
+volumes:
+  disi-data:

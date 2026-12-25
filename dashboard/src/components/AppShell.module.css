@@ -1,0 +1,380 @@
+.shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) 1fr;
+  min-height: 100%;
+}
+
+/* Stays put while the content scrolls, like the topbar above it. Pinned to
+   the viewport height with its own overflow, so a long nav scrolls inside the
+   sidebar rather than pushing Sign out off the bottom. */
+.sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-6);
+  border-right: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-h2);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.brandName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Embedded, the console wears the owner's domain rather than the Disi Analytics
+   mark, so it keeps a neutral dot. */
+.mark {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--accent);
+  flex: none;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.navItem,
+.signOut {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  font-family: inherit;
+  font-size: var(--text-body);
+  color: var(--text-muted);
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-button);
+  cursor: pointer;
+  transition:
+    background-color var(--duration) var(--ease),
+    color var(--duration) var(--ease);
+}
+
+.navItem:hover,
+.signOut:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* The glyph is quieter than its label until the item is active, so the
+   sidebar reads as words first and icons second. */
+.navIcon {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-subtle);
+  transition: color var(--duration) var(--ease);
+}
+
+.navIcon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.navItem:hover .navIcon,
+.signOut:hover .navIcon {
+  color: var(--text-muted);
+}
+
+/* Accent marks the active item. One of the few places it is spent. */
+.navItemActive {
+  background: var(--surface-2);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.navItemActive .navIcon,
+.navItemActive:hover .navIcon {
+  color: var(--accent);
+}
+
+.addSite {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.addSite svg {
+  width: 16px;
+  height: 16px;
+}
+
+.sidebarFoot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-8);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbarLeft,
+.topbarRight {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.content {
+  flex: 1;
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-8);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+/* One per screen: it names the view and anchors the page for anyone
+   navigating by heading. */
+.pageTitle {
+  margin-bottom: calc(var(--space-8) * -1 + var(--space-2));
+}
+
+.pageSubtitle {
+  font-size: var(--text-label);
+  color: var(--text-subtle);
+  font-family: var(--font-mono);
+}
+
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+/* ── Collapsed sidebar ───────────────────────────────────────────────────── */
+
+/* The toggle sits in the brand row. It only earns its space on hover or focus
+   -- an always-lit control next to the wordmark competes with it. */
+.collapseToggle {
+  margin-left: auto;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius-button);
+  background: none;
+  color: var(--text-subtle);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity var(--duration) var(--ease),
+    background-color var(--duration) var(--ease),
+    color var(--duration) var(--ease);
+}
+
+.collapseToggle svg {
+  width: 16px;
+  height: 16px;
+}
+
+.sidebar:hover .collapseToggle,
+.collapseToggle:focus-visible {
+  opacity: 1;
+}
+
+.collapseToggle:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* Icons only. Narrow enough to read as a rail rather than a squeezed sidebar,
+   wide enough that a 18px icon still has air around it. */
+.shellCollapsed {
+  --sidebar-width: 64px;
+}
+
+.sidebarCollapsed {
+  padding-left: var(--space-3);
+  padding-right: var(--space-3);
+}
+
+/* The wordmark has nowhere to go at this width, so the toggle takes the slot
+   and becomes the way back out. */
+.sidebarCollapsed .brand > :not(.collapseToggle) {
+  display: none;
+}
+
+.sidebarCollapsed .collapseToggle {
+  margin: 0 auto;
+  opacity: 1;
+}
+
+.sidebarCollapsed .navItem,
+.sidebarCollapsed .signOut {
+  justify-content: center;
+  gap: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+/* Clipped rather than removed: the label is still the button's accessible
+   name, and a screen reader must not be left with an unlabelled icon. */
+.sidebarCollapsed .navLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .grid2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Mobile: the sidebar becomes a top strip rather than a drawer. A drawer
+   needs a toggle, a focus trap, and an escape key to be correct; a strip
+   needs none of that and this nav is three items long. */
+@media (max-width: 760px) {
+  .shell {
+    grid-template-columns: 1fr;
+  }
+
+  /* The strip has no collapsed state to be in, and a preference set on a
+     desktop must not follow someone onto a phone and leave them with an
+     unlabelled row of icons. Everything the collapse did is undone here. */
+  .collapseToggle {
+    display: none;
+  }
+
+  .sidebarCollapsed {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .sidebarCollapsed .brand > :not(.collapseToggle) {
+    display: revert;
+  }
+
+  .sidebarCollapsed .navItem,
+  .sidebarCollapsed .signOut {
+    justify-content: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .sidebarCollapsed .navLabel {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  /* As a top strip it scrolls away with the page: two things stuck to top: 0
+     would sit on top of each other, and the topbar is the one worth keeping. */
+  .sidebar {
+    position: static;
+    height: auto;
+    overflow: visible;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* Icons make each item wider than the text-only version, so the strip
+     scrolls rather than wrapping or clipping the last section. */
+  .nav {
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .navItem {
+    width: auto;
+    white-space: nowrap;
+  }
+
+  .sidebarFoot {
+    margin-top: 0;
+  }
+
+  .signOut {
+    width: auto;
+    white-space: nowrap;
+  }
+
+  .topbar {
+    padding: var(--space-3) var(--space-4);
+    flex-wrap: wrap;
+  }
+
+  /* Each takes its own row and the full width, so the range picker has room
+     to scroll rather than being pushed off the edge. */
+  .topbarLeft,
+  .topbarRight {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+
+  .topbarRight {
+    justify-content: space-between;
+  }
+
+  .content {
+    padding: var(--space-4);
+    gap: var(--space-6);
+  }
+}
+
+@media (max-width: 480px) {
+  .brand span {
+    display: none;
+  }
+}

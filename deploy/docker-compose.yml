@@ -1,0 +1,91 @@
+# Disi Analytics — self-host with `docker compose up`.
+#
+#   docker compose up                  core only
+#   docker compose --profile seo up    core + the SEO audit worker
+#
+# The worker is behind a profile because it is optional and expensive: it
+# carries Chromium, which makes its image ~1GB against core's ~200MB. A
+# developer who does not want SEO audits simply never starts it, and everything
+# else keeps working.
+
+name: disi-analytics
+
+services:
+  # Downloads the country lookup database into the shared volume, then exits.
+  # See geoip.yml -- it never fails the deployment.
+  geoip:
+    extends:
+      file: geoip.yml
+      service: geoip
+    volumes:
+      - disi-data:/data
+
+  core:
+    build:
+      context: ..
+      dockerfile: deploy/core.Dockerfile
+    image: disi-analytics/core:dev
+    restart: unless-stopped
+    ports:
+      - '${DISI_PORT:-8080}:8080'
+    environment:
+      DISI_PORT: 8080
+      DISI_DATA_DIR: /data
+      # No default, and compose refuses to start without it: a fallback secret
+      # would be the key signing every token in every deployment that forgot to
+      # replace it.
+      DISI_JWT_SECRET: ${DISI_JWT_SECRET:?set DISI_JWT_SECRET - generate one with `openssl rand -base64 32`}
+      DISI_TOKEN_TTL: ${DISI_TOKEN_TTL:-24h}
+      # Optional: provisions the first developer account on boot. An existing
+      # account is never overwritten, so leaving these set is safe.
+      DISI_ADMIN_EMAIL: ${DISI_ADMIN_EMAIL:-}
+      DISI_ADMIN_PASSWORD: ${DISI_ADMIN_PASSWORD:-}
+      # Written by the geoip service above. Set it to an empty value to turn
+      # country lookup off entirely.
+      DISI_GEOIP_DB: ${DISI_GEOIP_DB-/data/country.mmdb}
+    volumes:
+      # DuckDB (events) and SQLite (app data) both live here. This is the only
+      # stateful thing in a Disi Analytics deploy — back up this volume.
+      - disi-data:/data
+    depends_on:
+      # The file has to be in place before core opens it. The downloader always
+      # exits 0, so a failed fetch delays boot briefly but never blocks it.
+      geoip:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ['CMD', '/usr/local/bin/core', '-healthcheck']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  audit-worker:
+    profiles: ['seo']
+    build:
+      context: ..
+      dockerfile: deploy/audit-worker.Dockerfile
+    image: disi-analytics/audit-worker:dev
+    restart: unless-stopped
+    environment:
+      DISI_DATA_DIR: /data
+      DISI_CHROME_PATH: /usr/bin/chromium
+      # One audit at a time by default. Each concurrent audit is another set
+      # of live Chromium tabs, and this is the knob that bounds memory.
+      DISI_AUDIT_CONCURRENCY: ${DISI_AUDIT_CONCURRENCY:-1}
+    volumes:
+      # The same volume as core: the audit_jobs table is the queue. Core
+      # enqueues, the worker claims. There is no broker to run at this scale.
+      - disi-data:/data
+    # Chromium needs more than Docker's default 64MB of /dev/shm and will
+    # crash rendering real pages without it.
+    shm_size: '1gb'
+    depends_on:
+      # Wait for core to be *healthy*, not merely started: core runs the
+      # migrations and initializes the shared volume, and the worker has
+      # nothing to do until the tables exist. This also removes any race over
+      # who owns the volume first.
+      core:
+        condition: service_healthy
+
+volumes:
+  disi-data:

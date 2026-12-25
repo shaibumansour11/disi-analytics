@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- The Disi mark: a D holding a rising chart. Same paths as DisiMark in
+       icons.tsx, in the one accent, #2563EB in tokens.css. -->
+  <rect width="24" height="24" rx="6" fill="#2563EB" />
+  <path
+    d="M7 5.5h4.5a6.5 6.5 0 0 1 0 13H7z M10.25 15.25v-2.5 M13.25 15.25V9.5"
+    fill="none"
+    stroke="#fff"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

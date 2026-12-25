@@ -1,0 +1,222 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: 720px;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.stepLabel {
+  font-size: var(--text-label);
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+/* A symptom-first warning. The two deployment traps fail silently, so what a
+   reader needs is the symptom they would search for, stated before the fix. */
+.warn {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  font-size: var(--text-label);
+  line-height: 1.5;
+  color: var(--text);
+  background: color-mix(in srgb, var(--warning) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warning) 28%, transparent);
+  border-radius: var(--radius-card);
+}
+
+.warn::before {
+  content: "!";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 12px;
+  color: #fff;
+  background: var(--warning);
+  border-radius: 50%;
+}
+
+.warn strong {
+  color: var(--text);
+}
+
+.error {
+  color: var(--negative);
+}
+
+/* The domain sits against the input so the two read as one URL -- which is
+   what they become in the report's link. */
+.pathRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.pathOrigin {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  color: var(--text-subtle);
+  white-space: nowrap;
+}
+
+.pathInput {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+}
+
+@media (max-width: 560px) {
+  .pathRow {
+    flex-wrap: wrap;
+  }
+}
+
+/* A code block with a copy button. */
+.code {
+  position: relative;
+  padding: var(--space-4);
+  padding-right: var(--space-12);
+  font-family: var(--font-mono);
+  font-size: var(--text-data);
+  line-height: 1.6;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  white-space: pre-wrap;
+  word-break: break-all;
+  overflow-x: auto;
+}
+
+.copy {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  font-family: var(--font-sans);
+  font-size: var(--text-label);
+  color: var(--text-muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-chip);
+  cursor: pointer;
+}
+
+.copy:hover {
+  color: var(--text);
+}
+
+.keyRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.keyRow:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.keyHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.keyMeta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.keyControls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.keyName {
+  font-weight: 500;
+}
+
+/* Public vs Secret is the single most consequential fact about a key, so it
+   reads as a chip rather than a line of prose. */
+.keyTag {
+  padding: 1px var(--space-2);
+  font-size: var(--text-label);
+  font-weight: 500;
+  border-radius: var(--radius-chip);
+  background: var(--surface-2);
+}
+
+/* The name to paste it under, so the console and the config agree. */
+.keyEnv {
+  align-self: flex-start;
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  color: var(--text-subtle);
+}
+
+.keyHint {
+  font-size: var(--text-label);
+  line-height: 1.5;
+  color: var(--text-subtle);
+}
+
+.public {
+  color: var(--positive);
+}
+
+.secret {
+  color: var(--warning);
+}
+
+.keyValue {
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-data);
+  overflow-x: auto;
+  white-space: nowrap;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-button);
+}
+
+.reveal {
+  padding: var(--space-1) var(--space-3);
+  font-family: var(--font-sans);
+  font-size: var(--text-label);
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-button);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.danger {
+  align-self: flex-start;
+  color: var(--negative);
+  border-color: color-mix(in srgb, var(--negative) 40%, var(--border));
+}
+
+.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--negative) 8%, transparent);
+}

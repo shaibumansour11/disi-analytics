@@ -1,0 +1,90 @@
+/*
+ * Fixed layout, so the label column absorbs whatever is left rather than
+ * setting the width.
+ *
+ * With the default auto layout the browser sizes columns from their content,
+ * and a cell of nowrap text -- "/blog/ultimate-guide-to-file-uploads-using-
+ * cloudflare-and-aws-s3" -- is as wide as it wants to be. The table then grew
+ * past the panel, pushing the last column out of sight and putting a scrollbar
+ * on the whole page. The ellipsis on .label never had a chance to apply,
+ * because nothing was constraining the cell in the first place.
+ */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.headRow th {
+  padding-bottom: var(--space-2);
+  font-size: var(--text-label);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+
+.row td {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.row:last-child td {
+  border-bottom: none;
+}
+
+/* The label cell carries a share bar behind the text: the proportion reads
+   before the number does. */
+.labelCell {
+  position: relative;
+  min-width: 0;
+  padding-right: var(--space-4);
+}
+
+.bar {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--space-2) * -1);
+  height: 22px;
+  transform: translateY(-50%);
+  background: var(--accent);
+  opacity: 0.08;
+  border-radius: var(--radius-chip);
+  transition: width var(--duration) var(--ease);
+}
+
+.label {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* An explicit width, because fixed layout needs one: a percentage would be
+   read against the table rather than the content, and "width: 1%" -- which
+   auto layout treated as "shrink to fit" -- would here mean one percent. Wide
+   enough for the "Visitors" header, which is longer than any number under it. */
+.numeric {
+  width: 84px;
+  padding-left: var(--space-3);
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-data);
+  white-space: nowrap;
+}
+
+.secondary {
+  color: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    transition: none;
+  }
+}
