@@ -24,6 +24,9 @@ const (
 	// Generous: a dashboard path is a route, not a URL, and nesting it a few
 	// segments deep is legitimate.
 	maxDashboardPath = 200
+
+	// A tenth of sessions shows the patterns without filling the disk.
+	defaultRecordingSample = 10
 )
 
 type siteJSON struct {
@@ -50,6 +53,9 @@ type siteJSON struct {
 	// doesn't have to rebuild it. Empty when no path is set.
 	DashboardURL string `json:"dashboard_url,omitempty"`
 
+	RecordingEnabled bool `json:"recording_enabled"`
+	RecordingSample  int  `json:"recording_sample"`
+
 	CreatedAt time.Time `json:"created_at"`
 }
 
@@ -61,6 +67,9 @@ func toSiteJSON(s storage.Site) siteJSON {
 		DashboardPath: s.DashboardPath,
 		DashboardURL:  s.DashboardURL(),
 		CreatedAt:     s.CreatedAt,
+
+		RecordingEnabled: s.RecordingEnabled,
+		RecordingSample:  s.RecordingSample,
 	}
 }
 
@@ -142,7 +151,8 @@ func (s *Server) handleCreateSite(w http.ResponseWriter, r *http.Request) {
 	site := storage.Site{
 		ID: siteID, Name: name, Domain: domain,
 		SiteKey: siteKey, APIKey: apiKey, OwnerEmail: ownerEmail,
-		CreatedAt: time.Now().UTC(),
+		RecordingSample: defaultRecordingSample,
+		CreatedAt:       time.Now().UTC(),
 	}
 
 	if err := s.app.CreateSite(r.Context(), site); err != nil {
@@ -168,6 +178,9 @@ type updateSiteRequest struct {
 	Domain        *string `json:"domain"`
 	OwnerEmail    *string `json:"owner_email"`
 	DashboardPath *string `json:"dashboard_path"`
+
+	RecordingEnabled *bool `json:"recording_enabled"`
+	RecordingSample  *int  `json:"recording_sample"`
 }
 
 // handleUpdateSite edits a site's name, domain, and owner email.
@@ -232,6 +245,18 @@ func (s *Server) handleUpdateSite(w http.ResponseWriter, r *http.Request) {
 		site.DashboardPath = path
 	}
 
+	if req.RecordingEnabled != nil {
+		site.RecordingEnabled = *req.RecordingEnabled
+	}
+
+	if req.RecordingSample != nil {
+		if *req.RecordingSample < 1 || *req.RecordingSample > 100 {
+			writeError(w, http.StatusBadRequest, "Record between 1 and 100 percent of sessions.")
+			return
+		}
+		site.RecordingSample = *req.RecordingSample
+	}
+
 	if err := s.app.UpdateSite(r.Context(), site); err != nil {
 		if errors.Is(err, storage.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "No such site.")
@@ -268,6 +293,16 @@ func (s *Server) handleDeleteSite(w http.ResponseWriter, r *http.Request) {
 		s.log.Error("sites: delete events", "err", err, "site_id", siteID)
 		writeError(w, http.StatusInternalServerError, "Couldn't delete that site's data. Try again.")
 		return
+	}
+
+	// Before the site row, for the same reason: the cascade would drop the
+	// index rows and leave the files behind with nothing naming them.
+	if s.recordings != nil {
+		if err := s.recordings.DeleteSite(r.Context(), siteID); err != nil {
+			s.log.Error("sites: delete recordings", "err", err, "site_id", siteID)
+			writeError(w, http.StatusInternalServerError, "Couldn't delete that site's data. Try again.")
+			return
+		}
 	}
 
 	if err := s.app.DeleteSite(r.Context(), siteID); err != nil {

@@ -126,7 +126,10 @@ func TestParseRejectsTamperedToken(t *testing.T) {
 		t.Fatalf("issue: %v", err)
 	}
 
-	tampered := token[:len(token)-1] + flipChar(token[len(token)-1])
+	// The first character, not the last: base64's final character carries unused
+	// bits, so changing it can decode to the very same signature.
+	sig := strings.LastIndexByte(token, '.') + 1
+	tampered := token[:sig] + flipChar(token[sig]) + token[sig+1:]
 	if _, err := i.Parse(tampered); !errors.Is(err, auth.ErrInvalidToken) {
 		t.Errorf("got %v, want ErrInvalidToken for a tampered signature", err)
 	}

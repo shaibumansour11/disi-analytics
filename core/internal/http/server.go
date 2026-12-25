@@ -14,6 +14,7 @@ import (
 
 	"github.com/disi-analytics/core/internal/auth"
 	"github.com/disi-analytics/core/internal/geo"
+	"github.com/disi-analytics/core/internal/replay"
 	"github.com/disi-analytics/core/internal/scheduler"
 	"github.com/disi-analytics/core/internal/storage"
 	"github.com/disi-analytics/core/internal/visitor"
@@ -39,6 +40,9 @@ type Server struct {
 	// where the report endpoints answer 503 rather than panicking.
 	reporter *scheduler.Reporter
 
+	// recordings stores session recordings. Nil disables them.
+	recordings *replay.Store
+
 	dashboardDir string
 }
 
@@ -53,6 +57,9 @@ type Deps struct {
 
 	// Reporter sends monthly reports. Optional.
 	Reporter *scheduler.Reporter
+
+	// Recordings stores session recordings. Optional.
+	Recordings *replay.Store
 
 	// DashboardDir holds the built SPA. Empty means the console is not served
 	// -- the API still works, which is all a headless deployment needs.
@@ -72,6 +79,7 @@ func New(d Deps) *Server {
 		geo:          d.Geo,
 		log:          d.Log,
 		reporter:     d.Reporter,
+		recordings:   d.Recordings,
 		dashboardDir: d.DashboardDir,
 	}
 }
@@ -102,6 +110,30 @@ func (s *Server) Routes() http.Handler {
 		r.Options("/api/collect", func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusNoContent)
 		})
+	})
+
+	// Session recording, from the same pages and with the same exposure as
+	// collect. Its own limit, so a recorder cannot use up the pageview budget.
+	r.Group(func(r chi.Router) {
+		r.Use(collectCORS)
+		r.Use(httprate.LimitByIP(RecordRateLimit, time.Minute))
+
+		r.Get("/api/record/config", s.handleRecordConfig)
+		r.Post("/api/record", s.handleRecord)
+		r.Options("/api/record", func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+		})
+	})
+
+	// Watching recordings is the developer's alone. A site's api key cannot
+	// reach these, so neither can a client's own dashboard.
+	r.Route("/api/recordings", func(r chi.Router) {
+		r.Use(s.RequireAuth)
+		r.Use(s.RequireDeveloper)
+
+		r.Get("/", s.handleListRecordings)
+		r.Get("/{id}/events", s.handleRecordingEvents)
+		r.Delete("/{id}", s.handleDeleteRecording)
 	})
 
 	r.Route("/api/auth", func(r chi.Router) {

@@ -19,6 +19,7 @@ import (
 	"github.com/disi-analytics/core/internal/config"
 	"github.com/disi-analytics/core/internal/geo"
 	zhttp "github.com/disi-analytics/core/internal/http"
+	"github.com/disi-analytics/core/internal/replay"
 	"github.com/disi-analytics/core/internal/scheduler"
 	"github.com/disi-analytics/core/internal/storage"
 	"github.com/disi-analytics/core/internal/storage/duckdb"
@@ -200,6 +201,9 @@ func run(log *slog.Logger) error {
 	}
 	defer reports.Stop()
 
+	recordings := replay.New(app, cfg.RecordingsDir, cfg.RecordingsRetention, cfg.RecordingsMaxBytes, log)
+	go recordings.Run(ctx)
+
 	srv := &http.Server{
 		Addr: fmt.Sprintf(":%d", cfg.Port),
 		Handler: zhttp.New(zhttp.Deps{
@@ -210,6 +214,7 @@ func run(log *slog.Logger) error {
 			Geo:          countries,
 			Log:          log,
 			Reporter:     reporter,
+			Recordings:   recordings,
 			DashboardDir: cfg.DashboardDir,
 		}).Routes(),
 		ReadHeaderTimeout: 10 * time.Second,

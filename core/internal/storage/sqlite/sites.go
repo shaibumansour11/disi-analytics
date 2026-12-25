@@ -12,7 +12,8 @@ import (
 )
 
 // siteColumns is the column list every site query selects, in struct order.
-const siteColumns = `id, name, domain, site_key, api_key, owner_email, dashboard_path, created_at`
+const siteColumns = `id, name, domain, site_key, api_key, owner_email, dashboard_path,
+	recording_enabled, recording_sample, created_at`
 
 // CreateSite stores a new site.
 func (s *Store) CreateSite(ctx context.Context, site storage.Site) error {
@@ -34,12 +35,14 @@ func (s *Store) CreateSite(ctx context.Context, site storage.Site) error {
 		ownerEmail = site.OwnerEmail
 	}
 
-	const q = `INSERT INTO sites (id, name, domain, site_key, api_key, owner_email, dashboard_path, created_at)
-	           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+	const q = `INSERT INTO sites (id, name, domain, site_key, api_key, owner_email, dashboard_path,
+	           recording_enabled, recording_sample, created_at)
+	           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 	_, err := s.db.ExecContext(ctx, q,
 		site.ID, site.Name, site.Domain, site.SiteKey, site.APIKey,
-		ownerEmail, nullable(site.DashboardPath), createdAt.Format(timeLayout),
+		ownerEmail, nullable(site.DashboardPath),
+		site.RecordingEnabled, recordingSample(site), createdAt.Format(timeLayout),
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -48,6 +51,18 @@ func (s *Store) CreateSite(ctx context.Context, site storage.Site) error {
 		return fmt.Errorf("sqlite: create site: %w", err)
 	}
 	return nil
+}
+
+// defaultRecordingSample matches the column default in migration 0010.
+const defaultRecordingSample = 10
+
+// recordingSample reads an unset sample as the default, so building a Site
+// without one does not trip the schema's 1-100 check.
+func recordingSample(site storage.Site) int {
+	if site.RecordingSample == 0 {
+		return defaultRecordingSample
+	}
+	return site.RecordingSample
 }
 
 // UpdateSite changes a site's name, domain, and owner email.
@@ -63,11 +78,12 @@ func (s *Store) UpdateSite(ctx context.Context, site storage.Site) error {
 		return errors.New("sqlite: site name and domain are required")
 	}
 
-	const q = `UPDATE sites SET name = ?, domain = ?, owner_email = ?, dashboard_path = ? WHERE id = ?`
+	const q = `UPDATE sites SET name = ?, domain = ?, owner_email = ?, dashboard_path = ?,
+		recording_enabled = ?, recording_sample = ? WHERE id = ?`
 
 	res, err := s.db.ExecContext(ctx, q,
 		site.Name, site.Domain, nullable(site.OwnerEmail),
-		nullable(site.DashboardPath), site.ID)
+		nullable(site.DashboardPath), site.RecordingEnabled, recordingSample(site), site.ID)
 	if err != nil {
 		return fmt.Errorf("sqlite: update site: %w", err)
 	}
@@ -181,7 +197,8 @@ func scanSite(row rowScanner) (storage.Site, error) {
 
 	err := row.Scan(
 		&site.ID, &site.Name, &site.Domain, &site.SiteKey,
-		&apiKey, &ownerEmail, &dashboardPath, &createdAt,
+		&apiKey, &ownerEmail, &dashboardPath,
+		&site.RecordingEnabled, &site.RecordingSample, &createdAt,
 	)
 	if err != nil {
 		// Passed through unwrapped: siteWhere needs to recognize ErrNoRows.

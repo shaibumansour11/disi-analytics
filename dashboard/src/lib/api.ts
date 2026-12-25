@@ -9,6 +9,7 @@ import type {
   LoginResponse,
   Pages,
   Realtime,
+  RecordingsResponse,
   Referrers,
   ReportsResponse,
   SendReportResult,
@@ -155,7 +156,14 @@ export const api = {
 
   updateSite: (
     id: string,
-    changes: { name?: string; domain?: string; owner_email?: string; dashboard_path?: string },
+    changes: {
+      name?: string
+      domain?: string
+      owner_email?: string
+      dashboard_path?: string
+      recording_enabled?: boolean
+      recording_sample?: number
+    },
   ) =>
     request<Site>(`/api/sites/${id}`, { method: 'PATCH', body: changes }),
 
@@ -171,6 +179,14 @@ export const api = {
   // console. The proxy refuses it, and so does Disi Analytics.
   runAudit: (siteId: string) =>
     request<Audit>('/api/audits', { method: 'POST', body: { site_id: siteId } }),
+
+  recordings: (siteId: string, signal?: AbortSignal) =>
+    request<RecordingsResponse>(`/api/recordings${query({ site: siteId })}`, { signal }),
+
+  recordingEvents: (id: string, signal?: AbortSignal) =>
+    request<unknown[]>(`/api/recordings/${id}/events`, { signal }),
+
+  deleteRecording: (id: string) => request<void>(`/api/recordings/${id}`, { method: 'DELETE' }),
 
   settings: (signal?: AbortSignal) => request<Settings>('/api/settings', { signal }),
 

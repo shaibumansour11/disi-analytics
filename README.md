@@ -270,6 +270,8 @@ Listens on `:8080` and writes to `./data` by default.
 | `DISI_ADMIN_PASSWORD`  | —                         | Its password, 6+ characters                   |
 | `DISI_GEOIP_DB`        | —                         | Country `.mmdb`; without it, country is unknown. See [Country data](#country-data-geoip) |
 | `DISI_DASHBOARD_DIR`   | `./dashboard`             | Built SPA; the Docker image sets this. Missing means API-only |
+| `DISI_RECORDINGS_DAYS` | `14`                      | Days a session recording is kept |
+| `DISI_RECORDINGS_MAX_MB` | `2048`                  | Most disk recordings may use; the oldest are deleted first |
 | `DISI_RESEND_ENDPOINT` | Resend                    | Point email at a mock to verify a deploy       |
 | `DISI_ENV`             | `production`              | `development` relaxes the secret requirement  |
 
@@ -512,6 +514,10 @@ Settings rather than being silently swallowed.
 ## How the privacy works
 
 No cookies, no fingerprinting, no persistent identifier, and so no consent banner.
+
+**Session recording is the exception.** It is off by default. A site that turns it on asks each
+visitor first, and stores their answer and a recording id in their browser. See
+[Session recording](npm/README.md#session-recording).
 
 A visitor is counted as a keyed hash of things already in their request:
 

@@ -1,0 +1,103 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+}
+
+.toggle,
+.sample {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sampleInput {
+  width: 80px;
+}
+
+.hint {
+  margin-top: var(--space-3);
+  max-width: 72ch;
+  font-size: var(--text-label);
+  color: var(--text-muted);
+}
+
+.failed {
+  margin-top: var(--space-3);
+  font-size: var(--text-label);
+  color: var(--negative);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.row:last-child {
+  border-bottom: none;
+}
+
+.open {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  min-width: 0;
+  padding: var(--space-3) 0;
+  font-family: inherit;
+  font-size: var(--text-body);
+  color: var(--text);
+  text-align: left;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.open:hover .path,
+.active .path {
+  color: var(--accent);
+}
+
+.path {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--text-data);
+}
+
+.meta {
+  font-size: var(--text-label);
+  color: var(--text-muted);
+}
+
+.duration {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-data);
+}
+
+.player {
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* The player ships light only. Its frame stays light in both themes: what is
+   inside it is someone else's page, not part of the console. */
+.player :global(.rr-player) {
+  border-radius: var(--radius-button);
+  box-shadow: none;
+  border: 1px solid var(--border);
+}

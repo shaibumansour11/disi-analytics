@@ -16,6 +16,7 @@ import (
 	"github.com/disi-analytics/core/internal/account"
 	"github.com/disi-analytics/core/internal/auth"
 	zhttp "github.com/disi-analytics/core/internal/http"
+	"github.com/disi-analytics/core/internal/replay"
 	"github.com/disi-analytics/core/internal/scheduler"
 	"github.com/disi-analytics/core/internal/storage"
 	"github.com/disi-analytics/core/internal/storage/duckdb"
@@ -90,6 +91,8 @@ func newHarness(t *testing.T) *harness {
 		Visitors: visitors,
 		Log:      log,
 		Reporter: reporter,
+		Recordings: replay.New(app, filepath.Join(dir, "recordings"),
+			14*24*time.Hour, 100<<20, log),
 	}).Routes())
 
 	t.Cleanup(func() {

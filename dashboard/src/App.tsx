@@ -6,6 +6,7 @@ import {
   IconEvents,
   IconGlobe,
   IconOverview,
+  IconPlay,
   IconPlus,
   IconSeo,
   IconSettings,
@@ -30,10 +31,11 @@ import type { Site } from './lib/types'
 import { Dashboard } from './views/Dashboard'
 import { Events } from './views/Events'
 import { Audits } from './views/Audits'
+import { Recordings } from './views/Recordings'
 import { Settings } from './views/Settings'
 import { Setup } from './views/Setup'
 
-type Tab = 'overview' | 'events' | 'audits' | 'setup' | 'settings'
+type Tab = 'overview' | 'events' | 'audits' | 'recordings' | 'setup' | 'settings'
 
 /** Remembers the site across reloads, so a refresh does not lose your place. */
 const SITE_KEY = 'disi.site'
@@ -53,6 +55,9 @@ const NAV: NavItem[] = [
   { tab: 'overview', label: 'Overview', icon: <IconOverview /> },
   { tab: 'events', label: 'Events', icon: <IconEvents /> },
   { tab: 'audits', label: 'SEO', icon: <IconSeo /> },
+  // Recordings show how one person used the site, so only the developer who
+  // answers for them sees them.
+  { tab: 'recordings', label: 'Recordings', icon: <IconPlay />, developerOnly: true },
   // Setup shows the secret api key, so it is developer-only.
   { tab: 'setup', label: 'Setup', icon: <IconSetup />, developerOnly: true },
   // Settings is the deployment's, and it lists every client. An owner must
@@ -246,7 +251,8 @@ function Console({ isOwner, ownSiteId, onSignOut, onUnauthorized }: ConsoleProps
 
             <div className={styles.topbarRight}>
               <Realtime siteId={siteId} ready={ready} onUnauthorized={onUnauthorized} />
-              <RangePicker value={range} onChange={setRange} />
+              {/* Recordings are listed newest first, not by date range. */}
+              {tab !== 'recordings' && <RangePicker value={range} onChange={setRange} />}
             </div>
           </header>
         )}
@@ -295,6 +301,8 @@ function pageTitle(tab: Tab): string {
       return 'Events'
     case 'audits':
       return 'SEO audit'
+    case 'recordings':
+      return 'Recordings'
     case 'setup':
       return 'Setup'
     case 'settings':
@@ -368,6 +376,9 @@ function Body({
 
   if (tab === 'setup') {
     return <Setup site={site} onDeleted={onSiteDeleted} />
+  }
+  if (tab === 'recordings') {
+    return <Recordings site={site} onSiteChanged={onRetrySites} onUnauthorized={onUnauthorized} />
   }
   if (tab === 'audits') {
     return <Audits siteId={siteId} ready={ready} onUnauthorized={onUnauthorized} />

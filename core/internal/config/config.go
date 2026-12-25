@@ -59,6 +59,12 @@ type Config struct {
 	// than by mailing a real client and hoping.
 	ResendEndpoint string
 
+	// RecordingsDir holds session recordings. RecordingsRetention is how long
+	// one is kept, and RecordingsMaxBytes how much disk they may use together.
+	RecordingsDir       string
+	RecordingsRetention time.Duration
+	RecordingsMaxBytes  int64
+
 	// EphemeralSecret reports that JWTSecret was generated for this process
 	// rather than configured, so every restart invalidates all sessions.
 	EphemeralSecret bool
@@ -111,7 +117,20 @@ func loadBase() (Config, error) {
 		return Config{}, fmt.Errorf("config: DISI_TOKEN_TTL must be positive, got %s", ttl)
 	}
 
+	recordingDays, err := positiveInt("DISI_RECORDINGS_DAYS", "14")
+	if err != nil {
+		return Config{}, err
+	}
+	recordingMB, err := positiveInt("DISI_RECORDINGS_MAX_MB", "2048")
+	if err != nil {
+		return Config{}, err
+	}
+
 	return Config{
+		RecordingsDir:       filepath.Join(dataDir, "recordings"),
+		RecordingsRetention: time.Duration(recordingDays) * 24 * time.Hour,
+		RecordingsMaxBytes:  int64(recordingMB) << 20,
+
 		Port:           port,
 		DataDir:        dataDir,
 		EventsDBPath:   env("DISI_EVENTS_DB", filepath.Join(dataDir, "events.duckdb")),
@@ -166,6 +185,14 @@ func randomSecret() (string, error) {
 		return "", fmt.Errorf("config: generate secret: %w", err)
 	}
 	return base64.RawStdEncoding.EncodeToString(b), nil
+}
+
+func positiveInt(key, fallback string) (int, error) {
+	n, err := strconv.Atoi(env(key, fallback))
+	if err != nil || n < 1 || n > 100_000 {
+		return 0, fmt.Errorf("config: %s must be a whole number from 1 to 100000", key)
+	}
+	return n, nil
 }
 
 func env(key, fallback string) string {

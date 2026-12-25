@@ -90,6 +90,15 @@ export function IconSeo({ className }: { className?: string }) {
   )
 }
 
+export function IconPlay({ className }: { className?: string }) {
+  return (
+    <Svg className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M10 8.5v7l5.5-3.5z" />
+    </Svg>
+  )
+}
+
 export function IconSetup({ className }: { className?: string }) {
   return (
     <Svg className={className}>

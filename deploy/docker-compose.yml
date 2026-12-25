@@ -43,6 +43,9 @@ services:
       # Written by the geoip service above. Set it to an empty value to turn
       # country lookup off entirely.
       DISI_GEOIP_DB: ${DISI_GEOIP_DB-/data/country.mmdb}
+      # Session recordings: how long each is kept, and the most disk they may use.
+      DISI_RECORDINGS_DAYS: ${DISI_RECORDINGS_DAYS:-14}
+      DISI_RECORDINGS_MAX_MB: ${DISI_RECORDINGS_MAX_MB:-2048}
     volumes:
       # DuckDB (events) and SQLite (app data) both live here. This is the only
       # stateful thing in a Disi Analytics deploy — back up this volume.

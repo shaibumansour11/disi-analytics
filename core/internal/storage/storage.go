@@ -287,7 +287,36 @@ type Site struct {
 	// is omitted rather than guessed.
 	DashboardPath string
 
+	// RecordingEnabled turns session recording on. Off by default, and only
+	// ever changed by the developer.
+	RecordingEnabled bool
+
+	// RecordingSample is the percentage of consenting sessions to record. Zero
+	// on a new site means the schema's default.
+	RecordingSample int
+
 	CreatedAt time.Time
+}
+
+// Recording indexes one session recording. Its events are files; see the
+// replay package.
+type Recording struct {
+	ID        string
+	SiteID    string
+	StartedAt time.Time
+	UpdatedAt time.Time
+
+	// Path is the page the recording began on, without its query string.
+	Path string
+
+	Country string
+	Device  string
+	Browser string
+	OS      string
+
+	Chunks   int
+	Bytes    int64 // on disk
+	RawBytes int64 // before compression
 }
 
 // DashboardURL is where this site's owner reads their analytics, or "" when no
@@ -453,6 +482,30 @@ type AppStore interface {
 	// ActiveAuditForSite returns a site's queued or running audit, or
 	// ErrNotFound. Used to refuse a second audit of the same site.
 	ActiveAuditForSite(ctx context.Context, siteID string) (AuditJob, error)
+
+	// CreateRecording stores a recording's index row. It returns ErrConflict if
+	// the id is taken.
+	CreateRecording(ctx context.Context, r Recording) error
+
+	// AddRecordingChunk counts one stored chunk, or returns ErrNotFound if the
+	// recording has been deleted.
+	AddRecordingChunk(ctx context.Context, id string, bytes, rawBytes int64, at time.Time) error
+
+	// RecordingByID returns one recording, or ErrNotFound.
+	RecordingByID(ctx context.Context, id string) (Recording, error)
+
+	// RecordingsForSite returns a site's recordings, newest first.
+	RecordingsForSite(ctx context.Context, siteID string, limit int) ([]Recording, error)
+
+	// OldestRecordings returns recordings across all sites, oldest first.
+	OldestRecordings(ctx context.Context, limit int) ([]Recording, error)
+
+	// RecordingBytes returns the disk space all recordings use.
+	RecordingBytes(ctx context.Context) (int64, error)
+
+	// DeleteRecording removes a recording's index row. The files are the
+	// replay store's to delete.
+	DeleteRecording(ctx context.Context, id string) error
 
 	// SiteByID looks up a site. It returns ErrNotFound if there is no such
 	// site.

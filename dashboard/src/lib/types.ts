@@ -29,10 +29,28 @@ export type Site = {
   /** That path against the domain. Absent when no path is set. */
   dashboard_url?: string
 
+  recording_enabled: boolean
+  /** Percentage of consenting sessions to record. */
+  recording_sample: number
+
   created_at: string
 }
 
 export type SitesResponse = { sites: Site[] }
+
+export type Recording = {
+  id: string
+  started_at: string
+  duration_ms: number
+  path: string
+  country: string
+  device: string
+  browser: string
+  os: string
+  bytes: number
+}
+
+export type RecordingsResponse = { recordings: Recording[]; retention_days: number }
 
 /** Every headline metric, so the cards can be driven by one list. */
 export type SummaryMetric =

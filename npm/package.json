@@ -1,6 +1,6 @@
 {
   "name": "disi-analytics",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Privacy-first analytics for your site — cookieless tracking and a dashboard that lives on your own domain.",
   "license": "MIT",
   "contributors": [
@@ -33,13 +33,18 @@
       "types": "./dist/react.d.ts",
       "import": "./dist/react.js",
       "require": "./dist/react.cjs"
+    },
+    "./recorder": {
+      "types": "./dist/recorder.d.ts",
+      "import": "./dist/recorder.js",
+      "require": "./dist/recorder.cjs"
     }
   },
   "bin": {
     "disi-analytics": "dist/cli.js"
   },
   "scripts": {
-    "build": "tsup",
+    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsup",
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
     "test": "node --test dist-test/test/*.test.js",
@@ -54,6 +59,7 @@
     "nextjs"
   ],
   "dependencies": {
+    "@rrweb/record": "^2.4.2",
     "bcryptjs": "^3.0.3"
   },
   "devDependencies": {

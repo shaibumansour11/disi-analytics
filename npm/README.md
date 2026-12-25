@@ -134,6 +134,56 @@ one row per event.
 analytics call can't break the page it measures. Calls made before the snippet has loaded are
 queued and sent once it does, so you don't have to care about ordering.
 
+## Session recording
+
+Replays how a visitor moved, clicked and scrolled, like a video. It is **off by default**, and
+unlike the rest of this package **it needs the visitor's consent**.
+
+1. In the console, open **Recordings**, switch it on for the site, and choose what share of
+   visitors to record.
+2. Add the recorder to your layout, next to `<Analytics />`:
+
+```tsx
+import { SessionRecorder } from 'disi-analytics/recorder'
+import { DISI_PUBLIC } from '@/config/disi'
+
+<SessionRecorder config={DISI_PUBLIC} privacyUrl="/privacy" />
+```
+
+It runs in the browser, so pass `DISI_PUBLIC`, never `DISI_CONFIG`. A small banner asks for
+permission; the recording code is only downloaded if the visitor agrees. If your site already
+asks, pass `consent={true}` or `consent={false}` and there is no banner.
+
+Let people change their mind:
+
+```tsx
+import { setRecordingConsent } from 'disi-analytics/recorder'
+
+<button onClick={() => setRecordingConsent(false)}>Stop recording me</button>
+```
+
+**What is hidden**
+
+- All text, everything typed, and all images, video, canvas and frames.
+- Attributes that can hold content (`alt`, `title`, `aria-label`, link addresses, most
+  `data-*`), and the query string of every address.
+- Pages with a path segment such as `login`, `password`, `checkout`, `billing`, `inbox`,
+  `messages`, `contacts`, `settings` or `account` are never recorded. Add your own:
+  `exclude={['/admin']}`.
+
+Mark public content with `data-disi-show` to record it as it is, and anything with
+`data-disi-hide` to replace it with an empty box:
+
+```tsx
+<h1 data-disi-show>Pricing</h1>
+```
+
+Never put `data-disi-show` around anything a visitor or customer entered.
+
+Each recording stops after 30 minutes and is deleted after 14 days. Only the developer sees
+recordings; they are not in the client's dashboard. If your site sends a Content-Security-Policy,
+the `connect-src` entry below covers this too.
+
 ## The domain-native dashboard (Next.js)
 
 **App Router** — `app/analytics-dashboard/[[...disi]]/route.ts`:
